@@ -539,6 +539,7 @@ export default function App() {
   const [inquiries, setInquiries] = useState<any[]>([])
   const [adminProducts, setAdminProducts] = useState<AdminProduct[]>([])
   const [editing, setEditing] = useState<AdminProduct | 'new' | null>(null)
+  const [doneOrder, setDoneOrder] = useState<{ id: number; text: string } | null>(null)
 
   useEffect(() => {
     localStorage.setItem('maraka-cart', JSON.stringify(cart))
@@ -697,9 +698,21 @@ export default function App() {
       if (error) throw error
       if (!orderId) throw new Error('لم يرجع النظام رقم الطلب')
 
+      const orderText = [
+        `مرحباً MARAKA، أرسلت طلباً جديداً رقم ${orderId}`,
+        `الاسم: ${customer.full_name.trim()}`,
+        `الهاتف: ${customer.phone.trim()}`,
+        `العنوان: ${customer.address.trim()}`,
+        'المنتجات:',
+        ...cart.map(l => `- ${l.product.name} × ${l.quantity}`),
+        `الإجمالي: ${fmt(subtotal + delivery)} (شامل التوصيل)`,
+        `طريقة الدفع: ${customer.method}`
+      ].join('\n')
+
       await fetchProducts()
       setCart([])
       setCustomer({ full_name: '', phone: '', email: '', address: '', notes: '', method: 'الدفع عند الاستلام' })
+      setDoneOrder({ id: Number(orderId), text: orderText })
       ping(`تم تسجيل طلبك بنجاح — رقم الطلب ${orderId}`)
       navigate('home')
     } catch (err: any) {
@@ -1217,6 +1230,25 @@ export default function App() {
           onSaved={adminSaved}
           onError={adminError}
         />
+      )}
+      {doneOrder && (
+        <div className="modal-backdrop" onClick={() => setDoneOrder(null)}>
+          <div className="form-card edit-modal" onClick={e => e.stopPropagation()}>
+            <button className="close-btn" onClick={() => setDoneOrder(null)}><X /></button>
+            <small className="eyebrow">تم الطلب</small>
+            <h2>شكراً لك! رقم طلبك {doneOrder.id}</h2>
+            <p className="muted">
+              {waLink(settings, doneOrder.text)
+                ? 'أرسل تفاصيل طلبك الآن إلى المتجر عبر واتساب ليتم تأكيده بسرعة.'
+                : 'سيتواصل معك المتجر لتأكيد الطلب.'}
+            </p>
+            {waLink(settings, doneOrder.text) && (
+              <a className="primary-btn wa-link" href={waLink(settings, doneOrder.text)} target="_blank" rel="noopener noreferrer">
+                <MessageCircle size={17} /> أرسل الطلب عبر واتساب
+              </a>
+            )}
+          </div>
+        </div>
       )}
       {waHref && (
         <a className="wa-float" href={waHref} target="_blank" rel="noopener noreferrer" aria-label="واتساب">
